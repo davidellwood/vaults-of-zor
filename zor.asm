@@ -78,22 +78,201 @@ entry:	ld	sp,STACK
 	ld	hl,0ACE1h
 	ld	(seed),hl
 	call	findpack
+	call	nlevs		; the word dictionary follows the level pointers
+	add	a,a
+	add	a,PK_LEVS
+	ld	hl,(packp)
+	call	addhla
+	ld	(dictp),hl
 
 ; ---------------------------------------------------------------- title
 gotitle:
 	ld	sp,STACK
-	ld	a,PK_TITLE
+	xor	a		; a new game starts at level 1
+	ld	(startlv),a
+gt_show:
+	ld	a,PK_TITLE	; the title screen: bytes, and 0,n,c for n copies of c
 	call	packw
 	ld	de,VIDEO
-	ld	bc,1024
-	ldir
+tt_d:	ld	a,d
+	cp	(VIDEO+1024)/256
+	jr	z,tt1
+	ld	a,(hl)
+	inc	hl
+	or	a
+	jr	nz,tt_c
+	ld	b,(hl)
+	inc	hl
+	ld	a,(hl)
+	inc	hl
+tt_r:	ld	(de),a
+	inc	de
+	djnz	tt_r
+	jr	tt_d
+tt_c:	ld	(de),a
+	inc	de
+	jr	tt_d
 tt1:	call	waitkey
 	cp	01h		; BREAK: back to TRSDOS
 	jp	z,exitdos
 	cp	0Dh
+	jp	z,newgame
+	and	0DFh		; L (or l): choose the level to start at
+	cp	'L'
 	jr	nz,tt1
+	call	nlevs
+	cp	2
+	jr	c,tt1
 
-	jp	newgame
+; ---- level menu: UP/DOWN or a digit picks, ENTER starts, CLEAR/BREAK goes back
+lvmenu:
+	call	cls
+	ld	hl,M_LVMENU
+	ld	de,VIDEO+1*64+25
+	call	vstr
+	ld	hl,M_LVKEYS
+	ld	de,VIDEO+14*64+8
+	call	vstr
+	ld	hl,M_LVBACK
+	ld	de,VIDEO+15*64+15
+	call	vstr
+	call	nlevs
+	ld	b,a
+	ld	c,0
+lm_list:			; row 3+i: "1. NAME OF THE LEVEL"
+	push	bc
+	ld	a,c
+	call	lmrow
+	ld	a,c
+	add	a,'1'
+	ld	(hl),a
+	inc	hl
+	ld	(hl),'.'
+	inc	hl
+	inc	hl
+	push	hl
+	ld	a,c
+	add	a,a
+	add	a,PK_LEVS
+	call	packw
+	ld	de,4
+	add	hl,de
+	call	ll_ptr		; DE = its name
+	ex	de,hl
+	pop	de
+	ld	a,d
+	or	e
+	call	nz,vstr
+	pop	bc
+	inc	c
+	djnz	lm_list
+lm_mark:			; '>' beside the chosen level
+	call	nlevs
+	ld	b,a
+	ld	c,0
+lm_m1:	ld	a,c
+	call	lmrow
+	dec	hl
+	dec	hl
+	ld	a,(startlv)
+	cp	c
+	ld	a,' '
+	jr	nz,lm_m2
+	ld	a,'>'
+lm_m2:	ld	(hl),a
+	inc	c
+	djnz	lm_m1
+lm_key:	call	waitkey
+	cp	0Dh
+	jp	z,newgame
+	cp	01h
+	jr	z,lm_back
+	cp	1Fh
+	jr	z,lm_back
+	cp	5Bh
+	jr	z,lm_up
+	cp	08h
+	jr	z,lm_up
+	cp	0Ah
+	jr	z,lm_dn
+	cp	09h
+	jr	z,lm_dn
+	sub	'1'		; a digit: that level
+	jr	c,lm_key
+	ld	b,a
+	call	nlevs
+	dec	a
+	cp	b
+	jr	c,lm_key
+	ld	a,b
+	ld	(startlv),a
+	jr	lm_mark
+lm_up:	ld	a,(startlv)
+	or	a
+	jr	z,lm_key
+	dec	a
+	ld	(startlv),a
+	jr	lm_mark
+lm_dn:	call	nlevs
+	dec	a
+	ld	b,a
+	ld	a,(startlv)
+	cp	b
+	jr	nc,lm_key
+	inc	a
+	ld	(startlv),a
+	jr	lm_mark
+lm_back:
+	xor	a
+	ld	(startlv),a
+	jp	gt_show
+
+lmrow:				; A = menu line -> HL = video address of its number
+	add	a,3
+	ld	l,a
+	ld	h,0
+	add	hl,hl
+	add	hl,hl
+	add	hl,hl
+	add	hl,hl
+	add	hl,hl
+	add	hl,hl
+	ld	de,VIDEO+20
+	add	hl,de
+	ret
+
+nlevs:				; A = number of levels in the pack
+	push	hl
+	push	de
+	ld	hl,(packp)
+	ld	de,PK_NLEV
+	add	hl,de
+	ld	a,(hl)
+	pop	de
+	pop	hl
+	ret
+
+vstr:				; copy string HL (ends at 0, 1 or 2) to the screen at DE
+	ld	a,(hl)
+	cp	3
+	ret	c
+	inc	hl
+	cp	80h
+	jr	nc,vs_tok
+	cp	20h
+	jr	c,vs_tok
+	ld	(de),a
+	inc	de
+	jr	vstr
+vs_tok:	push	hl
+	push	bc
+	call	dword
+	ld	c,b
+	ld	b,0
+	ldir
+	pop	bc
+	pop	hl
+	jr	vstr
 
 mainlp:	ld	a,(keepview)	; a speech bubble stays up until the next action
 	or	a
@@ -104,6 +283,8 @@ mainlp:	ld	a,(keepview)	; a speech bubble stays up until the next action
 	call	drawmap
 	call	status
 	call	kpoll
+	xor	a
+	ld	(topic),a
 	call	command
 	jr	mainlp
 
@@ -461,10 +642,82 @@ msgc:	ld	a,(hl)		; continue printing string HL (0 or 2 = end, 13 or 1 = newline)
 	jr	z,mc_nl
 	cp	1
 	jr	z,mc_nl
+	cp	20h		; 3-12, 14-31 and 80h-FFh: a dictionary entry
+	jr	c,mc_tok
+	cp	80h
+	jr	nc,mc_tok
 	call	putc
 	jr	msgc
 mc_nl:	call	newline
 	jr	msgc
+mc_tok:	push	hl
+	push	bc
+	call	dword
+mc_t1:	ld	a,(hl)
+	push	hl
+	push	bc
+	call	putc
+	pop	bc
+	pop	hl
+	inc	hl
+	djnz	mc_t1
+	pop	bc
+	pop	hl
+	jr	msgc
+
+; Texts in the pack are shortened with a dictionary of up to 156 strings
+; (db length, characters; one after another): bytes 80h-FFh stand for entries
+; 0-127, bytes 3-12 and 14-31 (unused by text) for entries 128-155.
+dword:				; A = token -> HL = the string, B = its length (keeps DE)
+	cp	80h
+	jr	nc,dw_h
+	cp	14
+	jr	c,dw_l
+	dec	a
+dw_l:	add	a,128-3
+	jr	dw_g
+dw_h:	and	7Fh
+dw_g:	ld	c,a
+	inc	c
+	ld	hl,(dictp)
+dw_1:	ld	b,(hl)
+	inc	hl
+	dec	c
+	ret	z
+	ld	a,b
+	call	addhla
+	jr	dw_1
+
+untok:				; copy text HL (to 0 or 2) to DE with its words written out
+	ld	a,(hl)
+	inc	hl
+	or	a
+	jr	z,ut_end
+	cp	2
+	jr	z,ut_end
+	cp	80h
+	jr	nc,ut_tok
+	cp	1		; 1 (next sentence) and 13 (next line) stay
+	jr	z,ut_ch
+	cp	0Dh
+	jr	z,ut_ch
+	cp	20h
+	jr	c,ut_tok
+ut_ch:	ld	(de),a
+	inc	de
+	jr	untok
+ut_tok:	push	hl
+	push	bc
+	call	dword
+	ld	c,b
+	ld	b,0
+	ldir
+	pop	bc
+	pop	hl
+	jr	untok
+ut_end:	xor	a
+	ld	(de),a
+	ret
 
 putdec:				; print HL in decimal, no leading zeros
 	push	af
@@ -1338,7 +1591,24 @@ ex_1:	ld	a,(hl)		; find end of verb
 ex_2:	ld	(hl),0
 	inc	hl
 	call	skipsp
-ex_3:	ld	(nounp),hl
+ex_3:	ld	a,(hl)		; TALK TO HERMIT: skip the TO
+	cp	'T'
+	jr	nz,ex_3b
+	inc	hl
+	ld	a,(hl)
+	inc	hl
+	cp	'O'
+	jr	nz,ex_3a
+	ld	a,(hl)
+	cp	' '+1
+	jr	nc,ex_3a
+	call	skipsp
+	jr	ex_3b
+ex_3a:	dec	hl
+	dec	hl
+ex_3b:	ld	(nounp),hl
+	call	gettopic
+	ld	hl,(nounp)
 	ld	c,2		; the noun, if the script knows it
 	call	findword
 	ld	(nounid),a
@@ -1423,6 +1693,48 @@ ex_ret:	ld	a,(tflag)
 ex_bad:	ld	hl,M_UNK
 	jp	msg
 
+; ASK HERMIT ABOUT SHIP: the word after ABOUT is the topic of the conversation
+; (0 = no topic, 0FFh = a word the pack doesn't know). The noun stays HERMIT.
+gettopic:			; HL = the text after the verb
+	xor	a
+	ld	(topic),a
+gtp_w:	call	skipsp
+	ld	a,(hl)
+	or	a
+	ret	z
+	ld	de,W_ABOUT
+	push	hl
+gtp_c:	ld	a,(de)
+	or	a
+	jr	z,gtp_end
+	cp	(hl)
+	jr	nz,gtp_no
+	inc	de
+	inc	hl
+	jr	gtp_c
+gtp_end: ld	a,(hl)
+	cp	' '+1
+	jr	nc,gtp_no
+	pop	de
+	call	skipsp
+	ld	a,(hl)
+	or	a
+	ret	z
+	ld	c,2
+	call	findword
+	or	a
+	jr	nz,gtp_set
+	dec	a
+gtp_set: ld	(topic),a
+	ret
+gtp_no:	pop	hl
+gtp_sk:	ld	a,(hl)		; on to the next word
+	cp	' '+1
+	jr	c,gtp_w
+	inc	hl
+	jr	gtp_sk
+W_ABOUT: db	"ABOUT",0
+
 ; ===========================================================================
 ;  Actions
 ; ===========================================================================
@@ -1480,6 +1792,10 @@ SENTDLY	equ	160		; how long a finished sentence stays up
 speak:				; HL = speech
 	push	hl
 	call	msg		; the whole speech also goes in the text window
+	pop	hl
+	ld	de,OLDBUF	; written out in full (OLDBUF is free until the next turn)
+	push	de
+	call	untok
 	pop	hl
 sk_next:
 	ld	(sptxt),hl
@@ -1784,6 +2100,8 @@ ftc:	ds	1
 keepview: ds	1
 verbid:	ds	1		; the command being obeyed
 nounid:	ds	1
+dictp:	ds	2		; the pack's word dictionary
+topic:	ds	1		; word after ABOUT (0 none, 0FFh unknown)
 vhandler: ds	2
 rres:	ds	1		; rules: 0 none had this verb, 1 none applied, 2 one acted
 contflag: ds	1
@@ -1827,6 +2145,7 @@ lrules:	ds	2
 ltexts:	ds	2
 ctexts:	ds	2		; texts of the rules being run
 level:	ds	1
+startlv: ds	1		; the level a new game starts at
 starthp: ds	1
 maxhp:	ds	1
 statctr: ds	1
@@ -1875,7 +2194,7 @@ STACK:
 ;  load ZOR/LEV from disk instead.
 ; ---------------------------------------------------------------------------
 BUILTIN:
-	db	"ZORPACK",5
+	db	"ZORPACK",6
 	dw	PK_LEVS
 	db	0
 	ds	PK_LEVS-11

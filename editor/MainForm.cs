@@ -1366,7 +1366,8 @@ namespace ZorEdit
                  "CONDITIONS ('not' in front reverses; OBJ = this or an object name, TYPE = a kind of object):\n" +
                  "  carried OBJ | carried TYPE [N]   has TYPE [N]   here OBJ | TYPE   present OBJ   exists OBJ   near OBJ\n" +
                  "  ahead OBJ | TYPE | X,Y   at X,Y   is OBJ | TYPE   matches TYPE   flag NAME   chance PERCENT\n" +
-                 "  counter NAME >= N  (> = < <=)   value [OBJ] >= N   hp >= N\n\n" +
+                 "  counter NAME >= N  (> = < <=)   value [OBJ] >= N   hp >= N\n" +
+                 "  about WORD | any   (the player typed ASK ... ABOUT WORD; any = about anything)\n\n" +
                  "ACTIONS (N may be a number, value or p1 where shown as N*):\n" +
                  "  say \"TEXT\" | say OBJ N   speak \"TEXT\" | speak OBJ N   die \"TEXT\"\n" +
                  "  set FLAG   clear FLAG   counter NAME = N   add NAME N*   sub NAME N*   score N*\n" +

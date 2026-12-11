@@ -288,6 +288,12 @@ namespace ZorEdit
                     if (IsInst(s, i)) r.Add(Op(21, Item(s, i++), 0, 0, not));
                     else { NeedScope(); r.Add(Op(19, TypeArg(s, i++), 0, 0, not)); }
                     break;
+                case "ABOUT":
+                    {
+                        string w = Up(Tok(s, i++));
+                        r.Add(Op(22, w == "ANY" ? 0 : NounId(w), 0, 0, not));
+                        break;
+                    }
                 case "MATCHES": NeedScope(); r.Add(Op(20, TypeArg(s, i++), 0, 0, not)); break;
                 default: throw new Exception("unknown condition '" + k + "'.");
             }

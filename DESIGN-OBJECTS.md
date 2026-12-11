@@ -188,7 +188,8 @@ unless one does `stop`.
 6 flag F, 7 counter C ≥ N, 8 counter C < N, 9 in front I, 10 chance (0-255), 11 has T [N],
 12 ahead X,Y, 13 near I (here or next to the player), 14 value I ≥ N, 15 value I < N,
 16 hp ≥ N, 17 facing type T, 18 type T here, 19 THIS is type T, 20 carrying a type T whose
-P1 = THIS's P1, 21 THIS is object I (used for a behaviour attached to one placed object).
+P1 = THIS's P1, 21 THIS is object I (used for a behaviour attached to one placed object), 22 the player asked
+ABOUT word a (ASK WHO ABOUT WHAT; a = 0: about anything).
 I = object (255 THIS); X = 255 means THIS's P1,P2.
 
 **Action ops**: 1 say text, 2 speak text, 3 set F, 4 clear F, 5 get I, 6 drop I, 7 destroy
@@ -212,3 +213,21 @@ action 12, N is b + 256 × c; in 13 and 14 it is b (0-255), THIS's value or THIS
   the engine will only scan instances within one cell for "next to".
 * The guardian's fight (hit chance, damage) becomes behaviour, so its balance moves from the
   Game tab into the guardian type's rules.
+
+## 8. Level file format version 6 (text dictionary, level menu, topics)
+
+Version 6 is version 5 with three changes, made so that a fifth level fits the default game:
+
+* **Text dictionary.** Right after the level pointers (at pack offset 30 + 2 × levels) comes a
+  dictionary of up to 156 strings, each `db length, characters`. In every text (names,
+  descriptions, intros, messages, speeches, the victory text) a byte 80h-FFh stands for entry
+  byte - 80h, and the codes 03h-0Ch and 0Eh-1Fh (which text never uses) for entries 128-155. The
+  engine expands entries as it prints (`msgc`, `vstr`) and expands a speech into `OLDBUF` before
+  animating it. ZorEdit chooses the entries greedily by bytes saved (any substring of 2-16
+  characters within a line), in a first compile pass over all the texts.
+* **Title screen** run-length coded: `0, n, c` is n copies of c; other bytes are themselves.
+* **Topics.** The parser looks for the word `ABOUT` after the verb; the word after it is the
+  topic (0 none, 0FFh a word the pack does not know), tested by condition 22. A `TO` straight after
+  the verb is skipped, so `TALK TO WITCH` finds the witch.
+
+The level menu on the title screen (L) only sets the level a new game starts at.

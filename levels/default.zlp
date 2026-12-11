@@ -12,7 +12,7 @@ subtitle=A MAZE ADVENTURE FOR THE TRS-80 MODEL I
 line1=RECOVER THE AMULETS OF ZOR AND CLIMB BACK OUT
 line2=ARROWS: UP=FORWARD  DOWN=BACK  LEFT/RIGHT=TURN
 line3=OR TYPE COMMANDS: TAKE, OPEN, ATTACK, LOOK, HELP
-victory=YOU CLIMB INTO THE SUNLIGHT WITH THE AMULETS OF ZOR!
+victory=AT LAST YOU ARE HOME, WITH THE AMULETS OF ZOR!
 starthp=12
 maxhp=15
 status=gold,$:
@@ -412,6 +412,107 @@ name=A STONE SARCOPHAGUS
 look=thing
 nouns=SARCOPHAGUS,COFFIN,LID
 desc=CARVED WITH THE FACE OF NEB-SENU. THE LID IS HEAVY.
+
+[object]
+id=witch
+name=A MARSH WITCH
+look=merchant
+flags=solid
+nouns=WITCH,GRANNY,BRACKEN
+script=
+on TALK if about NET and flag traded then speak "YOU HAVE IT ALREADY. MIND THE HOLES."
+on TALK if about NET then speak "MY EEL NET? I WOULD TRADE IT FOR A GIANT TOADSTOOL. THEY GROW IN THE DELL TO THE SOUTH-WEST."
+on TALK if about FEN then speak "ONLY OLD MOSS AND HIS BOAT CAN GET YOU OUT OF THE FEN."
+on TALK if about TROLL then speak "GRUMBLE? HE IS HARMLESS. HE ONLY WANTS SOMEONE TO GUESS HIS RIDDLE. NOBODY EVER DOES."
+on TALK if about FERRYMAN then speak "OLD MOSS WANTS PAYING, AND NOT IN GOLD."
+on TALK if about any then speak "NEVER HEARD OF IT, DEARIE."
+on TALK then speak this 2
+endscript
+
+[object]
+id=toad
+name=A FAT TOAD
+look=thing
+nouns=TOAD,FROG
+script=
+on TALK if about RIDDLE then speak "THE TROLL ALWAYS ASKS THE SAME ONE. THE ANSWER HANGS BY THE WITCH'S FIRE. RIBBIT."
+on TALK if about WITCH then speak "SHE TURNED ME INTO A TOAD. OR WAS I ALWAYS A TOAD? I FORGET."
+on TALK if about EEL then speak "IT SLEEPS IN THE BLACK POOL. ASK THE DROWNED MAN IN THE CHAPEL."
+on TALK if about any then speak "RIBBIT?"
+on TALK then speak this 2
+endscript
+
+[object]
+id=troll
+name=A TROLL
+look=guardian
+flags=solid
+nouns=TROLL,GRUMBLE
+script=
+on bump then say "THE TROLL FOLDS HIS ARMS. NOBODY CROSSES UNTIL THEY ANSWER HIS RIDDLE."
+on ATTACK if ahead this then say "THE TROLL LAUGHS. YOUR BLOWS BOUNCE OFF HIS STONY HIDE."
+on TALK if about RIDDLE then speak "WHAT GETS WETTER THE MORE IT DRIES? SAY THE ANSWER!"
+on TALK if about any then speak "GRUMBLE ONLY TALKS ABOUT RIDDLES."
+on TALK then speak this 2
+endscript
+
+[object]
+id=ferryman
+name=AN OLD FERRYMAN
+look=hermit
+flags=solid
+nouns=FERRYMAN,MOSS,BOATMAN
+script=
+on TALK if about PRICE then speak "A GOLDEN EEL. I HAVE WANTED ONE FOR FORTY YEARS."
+on TALK if about EEL then speak "THE GOLDEN EEL! BRING IT HERE, GIVE IT TO ME, AND WE SAIL."
+on TALK if about FOG then speak "IT NEVER LIFTS. YOU GET USED TO IT. I DID NOT."
+on TALK if about HOME then speak "OVER THE WATER, PAST THE FOG. PAY ME AND I WILL ROW."
+on TALK if about any then speak "EH? SPEAK UP, THE FOG GETS IN MY EARS."
+on TALK then speak this 2
+endscript
+
+[object]
+id=toadstool
+name=A *GIANT TOADSTOOL*
+look=thing
+flags=carry
+nouns=TOADSTOOL,MUSHROOM
+desc=AS BIG AS A HAT AND AS RED AS A ROBIN.
+
+[object]
+id=net
+name=AN EEL NET
+look=thing
+flags=carry,keep
+nouns=NET
+
+[object]
+id=bell
+name=A *SILVER BELL*
+look=thing
+flags=carry
+nouns=BELL
+
+[object]
+id=eel
+name=A *GOLDEN EEL*
+look=thing
+nouns=EEL
+desc=IT WRIGGLES LIKE A BAD CONSCIENCE.
+
+[object]
+id=pool
+name=A BLACK POOL
+look=fountain
+nouns=POOL
+desc=STILL, BLACK WATER.
+
+[object]
+id=towel
+name=A DISH TOWEL
+look=thing
+nouns=TOWEL,RAG
+desc=IT HANGS BY THE FIRE, NEVER QUITE DRY.
 
 [level]
 name=THE UPPER VAULTS
@@ -829,4 +930,108 @@ every turn if flag cursed and not carried ankh and chance 30 then hurt 1;
 on TAKE IDOL if here idol and not flag gotidol then set gotidol; score 40; continue
 on TAKE COLLAR if here collar and not flag gotcollar then set gotcollar; score 40; continue
 on EXAMINE ANKH if present ankh then say "THE SIGN OF LIFE. IT IS SAID TO WARD OFF CURSES."
+endscript
+
+[level]
+name=THE FOGGY FEN
+intro=THE PYRAMID IS BEHIND YOU, BUT THE ROAD HOME CROSSES A FOGGY FEN. ODD FOLK LIVE HERE. ASK THEM ABOUT THINGS: ASK WHO ABOUT WHAT.
+start=16,20,N
+map=
+################################
+################################
+######.......#####..........####
+######......................####
+######.......###.#..........####
+################.###############
+################.###############
+################.###############
+################.###############
+################.###############
+##......#####.......###.......##
+##..................###.......##
+##......#####.................##
+##......#####.......###.......##
+################.###############
+################.###############
+###.....########.######.......##
+###.....########.######.......##
+###.....######.....####.......##
+###...........................##
+###.....######.....####.......##
+###.....######.....####.......##
+################################
+################################
+obj=16,21,sign
+otext=NO SWIMMING. NO FISHING. NO NOTHING. BY ORDER OF GRUMBLE THE TROLL.
+obj=2,11,witch
+oname=witch
+otext2=WELL, WELL, A VISITOR. ASK ME ABOUT THE FEN, MY NET OR THAT TROLL, DEARIE.
+obj=6,13,towel
+obj=27,11,toad
+oname=toad
+otext2=RIBBIT. YES, A TALKING TOAD. ASK ME ABOUT THE RIDDLE, THE WITCH OR THE EEL.
+obj=25,13,trap
+ovalue=2
+otext2=YOU SINK TO YOUR KNEES IN STINKING MUD! YOU HAUL YOURSELF OUT.
+obj=4,18,toadstool
+oname=toadstool
+obj=29,17,ghost
+oname=fisher
+otext2=I DROWNED IN THE BLACK POOL, CHASING THE GOLDEN EEL. ASK ME ABOUT THE EEL OR THE BELL.
+oscript=
+on TALK if about EEL then speak "IT SLEEPS ON THE BOTTOM. RING A BELL BESIDE THE POOL AND UP IT COMES. THEN YOU WILL WANT A NET."
+on TALK if about BELL then speak "THE CHAPEL BELL FELL WHEN THE WATER CAME. IT IS STILL HERE SOMEWHERE."
+on TALK if about any then speak "I REMEMBER ONLY THE WATER."
+on TALK then speak this 2
+endscript
+obj=24,20,bell
+oname=bell
+obj=16,7,troll
+oname=troll
+otext2=I AM GRUMBLE. NOBODY CROSSES MY BRIDGE TILL THEY ANSWER MY RIDDLE. ASK ME ABOUT IT.
+obj=6,3,pool
+oname=pool
+obj=nowhere,eel
+oname=eel
+obj=27,3,ferryman
+oname=moss
+otext2=I AM OLD MOSS. I ROW FOLK OUT OF THE FEN, FOR A PRICE. ASK ME ABOUT THE PRICE, THE FOG OR HOME.
+script=
+# THE FOGGY FEN - in the style of the old two-word adventures. The fen folk
+# talk (ASK WHO ABOUT WHAT): trade a toadstool for the witch's net, answer the
+# troll's riddle, ring the bell to raise the eel, net it and pay the ferryman.
+
+on arrive if at 4,18 and here toadstool then say "A DELL OF DRIPPING FERNS. A *GIANT TOADSTOOL* GROWS HERE!"
+on arrive if at 24,20 and here bell then say "A DROWNED CHAPEL. SOMETHING SILVER LIES IN THE SILT."
+on TAKE TOADSTOOL if here toadstool and not flag gotstool then set gotstool; score 10; continue
+on TAKE BELL if here bell and not flag gotbell then set gotbell; score 10; continue
+
+# trading
+on GIVE TOADSTOOL if near witch and carried toadstool then destroy toadstool; give net; set traded; score 20;
+  speak "OOH, A BEAUTY! HERE, DEARIE, TAKE MY NET."; say "THE WITCH HANDS YOU AN EEL NET."
+on GIVE EEL if near moss and carried eel then destroy eel; score 50;
+  speak "AT LAST! IN YOU GET, THEN.";
+  say "OLD MOSS ROWS YOU OUT INTO THE FOG. HOURS LATER, THE LIGHTS OF HOME APPEAR."; next
+on GIVE any then say "NOBODY HERE WANTS IT."
+synonym OFFER = GIVE
+
+# the troll's riddle
+on SAY TOWEL if near troll then remove troll; score 25; speak "A TOWEL! HOW DID YOU KNOW? OFF YOU GO, THEN.";
+  say "GRUMBLE STOMPS OFF UNDER HIS BRIDGE TO SULK."
+on SAY any if near troll then speak "WRONG! HO HO HO!"
+synonym ANSWER = SAY
+synonym GUESS = SAY
+
+# the bell and the eel
+on RING BELL if carried bell and near pool and not flag eelup then set eelup; put eel at 6,3; score 15;
+  say "DING... DING... THE WATER STIRS, AND A *GOLDEN EEL* RISES TO THE SURFACE!"
+on RING BELL if carried bell then say "DING! A LOVELY SOUND. NOTHING ELSE HAPPENS."
+on RING any then say "YOU HAVE NOTHING TO RING."
+on TAKE EEL if near eel and not carried eel and has net then get eel; score 30;
+  say "SWISH! THE EEL IS IN YOUR NET. IT GLOWS LIKE A LAMP."
+on TAKE EEL if near eel and not carried eel then say "IT SLIPS THROUGH YOUR FINGERS. YOU NEED A NET."
+synonym CATCH = TAKE
+
+# fen nonsense
+on KISS any if near toad then say "NOTHING HAPPENS. THE TOAD LOOKS EMBARRASSED."
 endscript

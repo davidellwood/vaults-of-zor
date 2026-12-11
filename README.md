@@ -13,8 +13,8 @@ library of ready-made objects gets a new adventure going in minutes.
 
 | File | What it is |
 |---|---|
-| `ZOR.CMD` | The game, with the default four-level pack built in. Runs on its own. |
-| `ZOR.LEV` | The same four levels as a separate level file for the TRSDOS disk |
+| `ZOR.CMD` | The game, with the default five-level pack built in. Runs on its own. |
+| `ZOR.LEV` | The same five levels as a separate level file for the TRSDOS disk |
 | `ZorEdit.exe` | The level editor (Windows, needs only the .NET Framework 4 that comes with Windows) |
 | `levels/default.zlp` | The default pack as editable text |
 | `levels/library.zlp` | The object library ZorEdit copies ready-made objects from |
@@ -34,7 +34,11 @@ In trs80gp, the next command boots the built-in TRSDOS disk and runs the game st
 trs80gp -m1 ZOR.CMD
 ```
 
-On the title screen, ENTER starts and BREAK returns to TRSDOS. `QUIT` in the game also goes back to TRSDOS.
+On the title screen, ENTER starts at level 1 and BREAK returns to TRSDOS. In a pack with more than
+one level, **L opens the level menu**: pick a level with ↑ ↓ (or its number) and press ENTER to start
+there, or CLEAR to go back to the title. `QUIT` in the game goes back to TRSDOS.
+
+![level menu](screenshots/level-menu.png)
 
 ### The screen
 
@@ -65,7 +69,8 @@ Otherwise type a command and press ENTER. The built-in commands are:
 |---|---|
 | `F` `B` `L` `R`, `TURN [LEFT/RIGHT]`, `AROUND` | move / turn |
 | `TAKE` / `GET` (G), `DROP` | pick up or put down something that can be carried |
-| `TALK` / `SPEAK` / `ASK` / `GREET` / `HELLO` | talk to the character in front of you (walking into them works too) |
+| `TALK` / `SPEAK` / `ASK` / `GREET` / `HELLO` | talk to the character in front of you (walking into them works too); `TALK TO WITCH` works too |
+| `ASK WITCH ABOUT NET` (or `ASK ABOUT NET`) | ask a character about something: the word after `ABOUT` is the topic |
 | `LOOK` (X), `INV` (I), `SCORE` (S), `HELP` (H or ?), `QUIT` (Q) | |
 
 Every other word (`OPEN`, `ATTACK`, `DRINK`, `LIGHT LAMP`, `SAY AMENTEP`…) comes from the pack's
@@ -150,7 +155,7 @@ In automatic triggers (arrive, bump, every turn, start) every rule that holds ac
 | `flag NAME` | `get OBJ`, `drop OBJ`, `remove OBJ`, `put OBJ at X,Y`, `swap OBJ OBJ` |
 | `counter NAME >= N` (`>` `=` `<` `<=`) | `set FLAG`, `clear FLAG`, `counter NAME = N`, `add NAME N`, `sub NAME N` |
 | `value [OBJ] >= N`, `hp >= N` | `value [OBJ] = N`, `value + N`, `value - N`, `score N`, `hurt N [random]`, `heal N` (0 = fully) |
-| `chance PERCENT` | `cell X,Y floor\|wall\|open`, `goto X,Y`, `next` (level), `win`, `inventory`, `look`, `continue`, `stop` |
+| `chance PERCENT`, `about WORD\|any` (the topic of `ASK ... ABOUT WORD`) | `cell X,Y floor\|wall\|open`, `goto X,Y`, `next` (level), `win`, `inventory`, `look`, `continue`, `stop` |
 
 A pack has 32 flags and 16 counters (0-65535), shared by all its levels. One counter can be shown
 on the status line, like `$:` for gold. `#` starts a comment, and a line starting with a space
@@ -198,6 +203,27 @@ puzzles chain together:
 ![the priest's ghost](screenshots/pyramid-ghost.png)
 
 ![pyramid won](screenshots/pyramid-win.png)
+
+### Level 5: The Foggy Fen
+
+The last level is a homage to the classic two-word text adventures of the late 1970s: a fen full
+of odd folk who will **talk about things** (`ASK WHO ABOUT WHAT`), treasures marked with
+`*ASTERISKS*`, trades, a riddle and a little nonsense. Each character greets you with a list of
+topics, and answers anything else in their own way.
+
+* **Granny Bracken**, the marsh witch, in her hut to the west: she will trade her eel net for a
+  giant toadstool (`GIVE TOADSTOOL`). Ask her about the fen, the net, the troll or the ferryman.
+* **A talking toad** in the reeds to the east, which knows where the troll's answer hangs
+  (mind the bog).
+* **The drowned fisherman's ghost** in the flooded chapel, next to a silver bell: ask him about
+  the eel or the bell.
+* **Grumble the troll**, who blocks the only bridge north until someone answers his riddle
+  (`SAY` or `ANSWER` it).
+* **Old Moss the ferryman** at the jetty, who rows you home through the fog for a golden eel.
+
+Ring the bell beside the black pool, `CATCH EEL` with the net, and `GIVE EEL` to Old Moss.
+
+![the troll's riddle](screenshots/fen-troll.png)
 
 The first level has a smaller side quest in the same style: light the lantern, find the dark
 corner, `MOVE STONE` for a ruby.
@@ -351,7 +377,7 @@ The ready-built `ZOR.CMD`, `ZOR.LEV` and `ZorEdit.exe` in the repository root ar
 | `editor/*.cs` | ZorEdit: `Pack.cs` (pack model, `.ZLP` files, compiler, checker, maze generator), `Script.cs` (behaviour language), `Behaviour.cs` (behaviour builder, behaviour lists, library), `Convert.cs` (older packs), `MainForm.cs` (UI), `Program.cs` (command line) |
 | `levels/` | `default.zlp` (the four-level pack) and `library.zlp` (ready-made objects, also built into ZorEdit) |
 | `DESIGN-OBJECTS.md` | The design of user-defined objects and the level file format in full |
-| `test/` | Test harness: `play.ps1` / `shot.ps1` drive trs80gp through the keyboard matrix and capture the screen, `route.py` builds a key sequence for a route through a level (from `default-v4.zlp`), `v5pack.py` builds small test packs, `burst.ps1` captures animation frames |
+| `test/` | Test harness: `play.ps1` / `shot.ps1` drive trs80gp through the keyboard matrix and capture the screen, `route.py` builds a key sequence for a route through a level (from `default-v4.zlp`), `v5pack.py` builds small test packs (level file format 5, for the older engine), `burst.ps1` captures animation frames |
 | `tools/` | zmac and trs80gp from 48k.ca (not in the repository; see above) |
 
 ## Technical design
@@ -360,16 +386,25 @@ The ready-built `ZOR.CMD`, `ZOR.LEV` and `ZorEdit.exe` in the repository root ar
 from HL, loads files with the TRSDOS SVCs (`@FSPEC 441CH`, `@OPEN 4424H`, `@READ 4436H`,
 `@CLOSE 4428H`) and leaves through `@EXIT 402DH`. It reads keys with the ROM keyboard routine and
 writes straight to video RAM at `3C00H`. The engine, with four sets of pre-rendered wall and
-sprite graphics and the rule interpreter, ends at about `CDC0H`. A level file is loaded into the
-free memory after it, which leaves about 12.5K for levels in 48K. The 4-level default pack is
-11.4K, so `ZOR.CMD` with it built in runs to `FB31H`. Check Pack warns when a pack won't fit.
+sprite graphics and the rule interpreter, ends at about `CF88H`. A level file is loaded into the
+free memory after it, which leaves about 12K for levels in 48K. The 5-level default pack is
+11.9K, so `ZOR.CMD` with it built in runs to `FE8EH` and the default game is now **full**: a
+further level needs a pack of its own. Check Pack warns when a pack won't fit.
 
-**Level file format, version 5** (`.LEV` = the pack ZorEdit compiles). The full layout, with
+**Text compression.** Most of a pack is text, so ZorEdit shortens it. It picks up to 156
+strings (whole words, parts of words, common endings such as `THE ` or `ING `) that save the
+most bytes, greedily, and stores them as a dictionary in the pack. In the texts, a byte 80H-FFH
+or one of the control codes text never uses (03H-0CH, 0EH-1FH) stands for one entry. The engine
+writes the entries out as it prints, and expands a speech into a buffer before animating it. The
+title screen is run-length coded. Together these took the 4-level pack from 11.6K to 8.8K.
+
+**Level file format, version 6** (`.LEV` = the pack ZorEdit compiles). The full layout, with
 every condition and action code, is in [DESIGN-OBJECTS.md](DESIGN-OBJECTS.md) section 7. In short:
 
-- A header (`"ZORPACK"`, version 5, length, number of levels, starting and maximum HP, number of
+- A header (`"ZORPACK"`, version 6, length, number of levels, starting and maximum HP, number of
   object types, the status counter and its label) and pointers to the title screen, victory text,
-  vocabulary, object types, pack rules and pack texts, then one pointer per level.
+  vocabulary, object types, pack rules and pack texts, then one pointer per level, then the text
+  dictionary.
 - **Object types**, 6 bytes each: look, flags (solid, carry, keep), noun, starting value, name
   text, description text.
 - **Each level:** start x, y and facing; pointers to its name, intro, placed objects, rules and
@@ -420,7 +455,15 @@ cell it draws, and the map shows only seen cells.
 
 All of this was run in trs80gp (Model I, 48K), with keys sent through the emulated keyboard matrix:
 
-* **The default pack**, all four levels played through: level 1 to "LEVEL COMPLETE"; level 2
+* **The Foggy Fen** (level 5), started from the level menu and played to "YOU HAVE WON": the
+  toadstool, asking the witch about the net, the trade, the bell, asking the ghost about the eel,
+  the troll's riddle, ringing the bell at the pool, catching the eel and paying the ferryman
+  (score 160). Also `TALK TO TROLL` and a topic nobody knows.
+* **The level menu:** ↓ to level 4 and ENTER starts there (the merchant's speech checked);
+  level 5 by its number.
+* **Text compression:** the intro, `LOOK`, speech bubbles, a character's own texts, the menu's
+  level names and the victory text all read correctly.
+* **The default pack** (before level 5 was added), all four levels played through: level 1 to "LEVEL COMPLETE"; level 2
   (sword, guardian killed, key, door, amulet, ladder); level 3 (hidden trap, sword, armoured
   guardian, iron key and door, amulet, ladder into the pyramid); level 4 (shovel, torch, scarab,
   sealed wall, ankh, brazier, burning the mummy, `SAY AMENTEP`, golden door, sarcophagus, amulet,
@@ -434,7 +477,7 @@ All of this was run in trs80gp (Model I, 48K), with keys sent through the emulat
 * **Counters** past 255: 600 gold, comparisons, `counter = N`, adding to 65535 and stopping there,
   subtracting below 0 and stopping at 0, a five-digit status line.
 * Long random walks of 160 keys, including stepping back.
-* **ZorEdit:** every rule of the default pack and the library goes through the behaviour builder
+* **ZorEdit:** every rule of the default pack (149, including the `about` rules) goes through the behaviour builder
   and back to identical compiled bytes; the builder opens on every rule of the default pack; the
   main window loads the default pack; command-line export, check and convert work.
 

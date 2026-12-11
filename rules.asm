@@ -44,8 +44,9 @@ newgame:
 	inc	hl
 	ld	a,(hl)
 	ld	(statlbl+1),a
-	xor	a
+	ld	a,(startlv)	; level 1, or the one chosen on the level menu
 	ld	(level),a
+	xor	a
 	ld	(nkeep),a
 	ld	hl,0
 	ld	(moves),hl
@@ -1164,12 +1165,23 @@ cvsn:				; HL = counter (ca) value - N (cb low, cc high); carry if less
 ; ---- conditions: Z if true ----------------------------------------------------
 CONDTAB: dw	c_false,c_carried,c_here,c_present,c_exists,c_at,c_flag,c_cntge
 	dw	c_cntlt,c_iahead,c_chance,c_has,c_ahead,c_near,c_valge,c_vallt
-	dw	c_hpge,c_facing,c_typehere,c_is,c_match,c_self
+	dw	c_hpge,c_facing,c_typehere,c_is,c_match,c_self,c_topic
 NCOND	equ	($-CONDTAB)/2
 c_self:	ld	a,(thisi)	; THIS is object a (behaviour of one placed object)
 	ld	b,a
 	ld	a,(ca)
 	cp	b
+	ret
+c_topic:			; asked about word a (a = 0: about anything)
+	ld	a,(topic)
+	ld	b,a
+	ld	a,(ca)
+	or	a
+	jr	nz,ctp_1
+	or	b
+	jr	z,c_false
+	jr	c_true
+ctp_1:	cp	b
 	ret
 c_true:	xor	a
 	ret
@@ -2324,6 +2336,9 @@ M_HELP:	db	"ARROWS: UP/DOWN = STEP FWD/BK",13
 	db	"LOOK INV SCORE QUIT.",13
 	db	"TRY ANYTHING!",0
 M_LEVEL:	db	"LEVEL ",0
+M_LVMENU:	db	"CHOOSE A LEVEL",0
+M_LVKEYS:	db	"UP/DOWN OR 1-9 TO CHOOSE, THEN ENTER TO BEGIN",0
+M_LVBACK:	db	"CLEAR OR BREAK: BACK TO THE TITLE",0
 M_LVDONE:	db	"LEVEL COMPLETE. PRESS ENTER",13
 	db	"TO GO ON.",0
 M_TIMES:	db	" X ",0
@@ -2334,7 +2349,7 @@ M_BIG:	db	"LEVEL FILE TOO BIG FOR MEMORY",0
 M_BADPK:	db	"NOT A VAULTS OF ZOR LEVEL FILE",0
 M_ANYKEY:	db	"PRESS ANY KEY TO RETURN TO TRSDOS.",0
 DEFNAME:	db	"ZOR/LEV",13
-PKSIG:	db	"ZORPACK",5
+PKSIG:	db	"ZORPACK",6
 M_ECHO:	db	"> ",0
 M_UNK:	db	"I DON'T UNDERSTAND THAT.",0
 M_CANT:	db	"YOU CAN'T DO THAT... YET.",0

@@ -139,6 +139,7 @@ namespace ZorEdit
             new RowDef(true, "chance (percent)", "chance {N}"),
             new RowDef(true, "this object is of the kind", "is {T}"),
             new RowDef(true, "player carries a kind with the same P1 as this", "matches {T}"),
+            new RowDef(true, "player asked about a word (ASK ... ABOUT word; any = any topic)", "about {W}"),
         };
         public static readonly RowDef[] ActDefs =
         {
@@ -551,6 +552,7 @@ namespace ZorEdit
                     case "{OT}": c = Combo(v.Length > 0 ? v : ctx.HasThis ? "this" : "", 120, Objects(true)); break;
                     case "{F}": c = Combo(v, 110, w.Flags); break;
                     case "{C}": c = Combo(v, 110, w.Counters); break;
+                    case "{W}": c = new TextBox { Width = 110, Text = v.Length > 0 ? v : "ANY", CharacterCasing = CharacterCasing.Upper }; break;
                     default: c = new TextBox { Width = 100, Text = v }; break;
                 }
                 c.TextChanged += (s, e) => Changed();

@@ -430,7 +430,7 @@ namespace ZorEdit
     public static class Compiler
     {
         public const int TitleSize = 1024;
-        public const byte Version = 5;      // level file format (5 = user-defined objects)
+        public const byte Version = 6;      // level file format (5 = user-defined objects, 6 = word dictionary)
 
         /// Builds the binary level pack read by ZOR/CMD (DESIGN-OBJECTS.md section 7).
         public static byte[] Build(Pack p)
@@ -441,8 +441,155 @@ namespace ZorEdit
             return b;
         }
 
+        // Texts are shortened with a dictionary of up to 128 common words: a byte
+        // 80h-FFh stands for one of them. The first pass gathers every line of text,
+        // the second writes the pack with the dictionary chosen from them.
+        static List<string> collect;
+        static Dictionary<string, int> dict;
+        static List<string> dictWords;
+
         /// As Build, but leaves the script errors in sc.Errors (the result is then incomplete).
         public static byte[] Build(Pack p, out ScriptCompiler sc)
+        {
+            try
+            {
+                collect = new List<string>(); dict = null; dictWords = null;
+                BuildPass(p, out sc);
+                MakeDict(collect);
+                collect = null;
+                return BuildPass(p, out sc);
+            }
+            finally { collect = null; dict = null; dictWords = null; }
+        }
+
+        /// Choose up to 128 strings that save the most bytes, greedily. A string's
+        /// count can only fall as others are chosen, so the counts in the heap are
+        /// upper bounds: the top one is recounted, and taken if it is still the best.
+        static string cacheKey;
+        static List<string> cacheWords;
+
+        static void MakeDict(List<string> lines)
+        {
+            string key = string.Join("\n", lines);
+            if (key != cacheKey) { ChooseDict(lines); cacheKey = key; cacheWords = dictWords; }
+            dictWords = cacheWords;
+            dict = new Dictionary<string, int>();
+            for (int i = 0; i < dictWords.Count; i++) dict[dictWords[i]] = i;
+        }
+
+        static void ChooseDict(List<string> lines)
+        {
+            // all the text in one string: lines apart with \u0002, chosen strings become \u0001
+            string all = string.Join("\u0002", lines.Where(l => l.Length > 1));
+            Dictionary<string, int> count = new Dictionary<string, int>();
+            foreach (string l in lines)
+                for (int i = 0; i < l.Length; i++)
+                    for (int n = 2; n <= 16 && i + n <= l.Length; n++)
+                    {
+                        string w = l.Substring(i, n);
+                        int c; count.TryGetValue(w, out c); count[w] = c + 1;
+                    }
+            Heap h = new Heap();
+            foreach (KeyValuePair<string, int> kv in count) { int g = Gain(kv.Key, kv.Value); if (g > 0) h.Push(g, kv.Key); }
+            dictWords = new List<string>();
+            while (dictWords.Count < DictMax && h.Count > 0)
+            {
+                string w; h.Pop(out w);
+                int c = 0;
+                for (int i = all.IndexOf(w, StringComparison.Ordinal); i >= 0; i = all.IndexOf(w, i + w.Length, StringComparison.Ordinal)) c++;
+                int g = Gain(w, c);
+                if (g <= 0) continue;
+                if (h.Count > 0 && g < h.TopGain) { h.Push(g, w); continue; }
+                dictWords.Add(w);
+                all = all.Replace(w, "\u0001");
+            }
+        }
+
+        const int DictMax = 156;
+        /// Entry k as a byte: 80h-FFh for 0-127, then the codes text never uses (3-12, 14-31).
+        static byte Token(int k) { return (byte)(k < 128 ? 0x80 + k : k - 128 + 3 + (k - 128 >= 10 ? 1 : 0)); }
+
+        static int Gain(string w, int c) { return (w.Length - 1) * c - (w.Length + 1); }
+
+        /// A max-heap of (gain, string), ties broken by the string.
+        class Heap
+        {
+            List<KeyValuePair<int, string>> a = new List<KeyValuePair<int, string>>();
+            public int Count { get { return a.Count; } }
+            public int TopGain { get { return a[0].Key; } }
+            static bool Above(KeyValuePair<int, string> x, KeyValuePair<int, string> y) { return x.Key > y.Key || (x.Key == y.Key && string.CompareOrdinal(x.Value, y.Value) < 0); }
+            public void Push(int g, string s)
+            {
+                a.Add(new KeyValuePair<int, string>(g, s));
+                for (int i = a.Count - 1; i > 0; )
+                {
+                    int p = (i - 1) / 2;
+                    if (!Above(a[i], a[p])) break;
+                    KeyValuePair<int, string> t = a[i]; a[i] = a[p]; a[p] = t; i = p;
+                }
+            }
+            public int Pop(out string s)
+            {
+                KeyValuePair<int, string> top = a[0];
+                a[0] = a[a.Count - 1]; a.RemoveAt(a.Count - 1);
+                for (int i = 0; ; )
+                {
+                    int l = 2 * i + 1, r = l + 1, m = i;
+                    if (l < a.Count && Above(a[l], a[m])) m = l;
+                    if (r < a.Count && Above(a[r], a[m])) m = r;
+                    if (m == i) break;
+                    KeyValuePair<int, string> t = a[i]; a[i] = a[m]; a[m] = t; i = m;
+                }
+                s = top.Value;
+                return top.Key;
+            }
+        }
+
+        /// One line of text as pack bytes, using the dictionary in the order it was chosen.
+        static byte[] Encode(string line)
+        {
+            if (collect != null) collect.Add(line);
+            if (dict == null) return Encoding.ASCII.GetBytes(line.Select(ch => ch < 128 ? ch : '?').ToArray());
+            List<object> parts = new List<object> { line };
+            for (int k = 0; k < dictWords.Count; k++)
+            {
+                string w = dictWords[k];
+                List<object> r = null;
+                for (int j = 0; j < parts.Count; j++)
+                {
+                    string s = parts[j] as string;
+                    if (s == null || s.IndexOf(w, StringComparison.Ordinal) < 0) { if (r != null) r.Add(parts[j]); continue; }
+                    if (r == null) r = parts.Take(j).ToList();
+                    string[] ps = s.Split(new[] { w }, StringSplitOptions.None);
+                    for (int i = 0; i < ps.Length; i++) { if (i > 0) r.Add(k); if (ps[i].Length > 0) r.Add(ps[i]); }
+                }
+                if (r != null) parts = r;
+            }
+            List<byte> b = new List<byte>();
+            foreach (object o in parts)
+            {
+                if (o is int) b.Add(Token((int)o));
+                else foreach (char ch in (string)o) b.Add((byte)(ch < 128 ? ch : '?'));
+            }
+            return b.ToArray();
+        }
+
+        /// The title screen packed: runs of 4 or more as 0, count, byte.
+        static byte[] Rle(byte[] s)
+        {
+            List<byte> r = new List<byte>();
+            for (int i = 0; i < s.Length; )
+            {
+                int n = 1;
+                while (i + n < s.Length && s[i + n] == s[i] && n < 255) n++;
+                if (n >= 4) { r.Add(0); r.Add((byte)n); r.Add(s[i]); }
+                else for (int k = 0; k < n; k++) r.Add(s[i]);
+                i += n;
+            }
+            return r.ToArray();
+        }
+
+        static byte[] BuildPass(Pack p, out ScriptCompiler sc)
         {
             int n = p.Levels.Count;
             sc = new ScriptCompiler(p);
@@ -485,8 +632,13 @@ namespace ZorEdit
             b.Add(0);
             for (int i = 0; i < 12 + 2 * n; i++) b.Add(0);     // pointers, patched below
 
+            foreach (string w in dictWords ?? new List<string>())      // the dictionary follows the level pointers
+            {
+                b.Add((byte)w.Length);
+                b.AddRange(Encoding.ASCII.GetBytes(w));
+            }
             Patch(b, 18, b.Count);
-            b.AddRange(RenderTitle(p));
+            b.AddRange(Rle(RenderTitle(p)));
             Patch(b, 20, b.Count);
             AddText(b, Util.Wrap(p.Victory, 30));
             b.Add(0);
@@ -619,7 +771,7 @@ namespace ZorEdit
             for (int i = 0; i < lines.Count; i++)
             {
                 if (i > 0) b.Add(13);
-                b.AddRange(Encoding.ASCII.GetBytes(lines[i]));
+                b.AddRange(Encode(lines[i]));
             }
         }
 
@@ -630,6 +782,7 @@ namespace ZorEdit
         public static void AddSpeech(List<byte> b, string text)
         {
             List<List<string>> pieces = new List<List<string>>();
+            if (Util.Clean(text).Length > 480) throw new Exception("a speech can be at most 480 characters long.");
             foreach (string sentence in Sentences(text))
             {
                 List<string> lines = Util.Wrap(sentence, 28);
@@ -641,7 +794,7 @@ namespace ZorEdit
                 for (int i = 0; i < pieces[p].Count; i++)
                 {
                     if (i > 0) b.Add(13);
-                    b.AddRange(Encoding.ASCII.GetBytes(pieces[p][i]));
+                    b.AddRange(Encode(pieces[p][i]));
                 }
             }
             b.Add(0);
@@ -689,7 +842,7 @@ namespace ZorEdit
             Text(scr, 11, p.Line1);
             Text(scr, 12, p.Line2);
             Text(scr, 13, p.Line3);
-            Text(scr, 15, "PRESS ENTER TO BEGIN  -  BREAK FOR TRSDOS");
+            Text(scr, 15, p.Levels.Count > 1 ? "ENTER: BEGIN   L: CHOOSE A LEVEL   BREAK: TRSDOS" : "PRESS ENTER TO BEGIN  -  BREAK FOR TRSDOS");
             return scr;
         }
 

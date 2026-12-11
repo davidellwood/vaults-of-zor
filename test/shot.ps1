@@ -8,6 +8,8 @@ using System; using System.Runtime.InteropServices;
 public class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+ [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  public struct RECT { public int L, T, R, B; } }
 "@
 $E = if ($env:TRS80GP) { $env:TRS80GP } else { Join-Path $PSScriptRoot "..\tools\trs80gp\windows\trs80gp.exe" }
@@ -19,6 +21,7 @@ $p = Start-Process -FilePath $E -ArgumentList $argv -PassThru
 Start-Sleep -Seconds $Wait
 $p.Refresh()
 $h = $p.MainWindowHandle
+if ([W]::IsIconic($h)) { [W]::ShowWindow($h, 9) | Out-Null; Start-Sleep -Milliseconds 700 }   # restore if minimised
 $r = New-Object W+RECT
 [W]::GetWindowRect($h, [ref]$r) | Out-Null
 $w = $r.R - $r.L; $ht = $r.B - $r.T
