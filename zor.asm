@@ -1495,7 +1495,7 @@ cm_2:	cp	20h
 	jr	nc,cm_1
 	ld	b,a
 	ld	a,(inlen)
-	cp	26
+	cp	INMAX
 	jr	nc,cm_1
 	ld	hl,INBUF
 	call	addhla
@@ -1554,6 +1554,13 @@ drawin:	ld	hl,VIDEO+15*64+TXTCOL
 	or	a
 	jr	z,di_2
 	ld	b,a
+	sub	26		; a long line: the end of it
+	jr	c,di_1
+	ld	b,26
+	add	a,e
+	ld	e,a
+	jr	nc,di_1
+	inc	d
 di_1:	ld	a,(de)
 	ld	(hl),a
 	inc	hl
@@ -1609,9 +1616,10 @@ ex_3a:	dec	hl
 ex_3b:	ld	(nounp),hl
 	call	gettopic
 	ld	hl,(nounp)
-	ld	c,2		; the noun, if the script knows it
-	call	findword
+	call	findnoun	; the noun, if the script knows it
 	ld	(nounid),a
+	ld	(nounq),hl
+ex_verb:
 	ld	de,VOCAB	; the verb: built-in first
 ex_4:	ld	a,(de)
 	or	a
@@ -1630,40 +1638,21 @@ ex_6:	ld	a,(de)		; skip rest of this entry
 	or	a
 	jr	nz,ex_6
 	inc	de
-	inc	de
-	inc	de
-	inc	de
 	jr	ex_4
-ex_hit:	inc	de
-	ld	a,(de)		; turn flag
-	ld	(tflag),a
-	inc	de
-	ld	a,(de)		; verb id
-	ld	(verbid),a
-	inc	de
-	ld	a,(de)
-	ld	l,a
-	inc	de
-	ld	a,(de)
-	ld	h,a
-	ld	(vhandler),hl
-	jr	ex_rules
 ex_unk:	ld	hl,(wordp)	; then the script's own verbs
 	ld	c,1
 	call	findword
 	or	a
-	jr	z,ex_bad
-	ld	(verbid),a
-	cp	32
-	jr	nc,ex_cust
-	call	bverb		; a script synonym of a built-in verb
-	jr	ex_rules
-ex_cust:
-	ld	a,1
-	ld	(tflag),a
-	ld	hl,0
-	ld	(vhandler),hl
+	jr	z,tryalias
+	jr	ex_vb
+ex_hit:	inc	de
+	ld	a,(de)
+ex_vb:	ld	(verbid),a
+	call	bverb		; its handler, if it is a verb of the game's
 ex_rules:
+	ld	a,(verbid)
+	cp	V_TALK
+	call	z,whoask
 	call	runverb		; the level's rules get the first say
 	cp	2
 	jp	z,gturn
@@ -1690,32 +1679,41 @@ ex_ret:	ld	a,(tflag)
 	or	a
 	ret	z
 	jp	gturn
-ex_bad:	ld	hl,M_UNK
-	jp	msg
-
-; ASK HERMIT ABOUT SHIP: the word after ABOUT is the topic of the conversation
-; (0 = no topic, 0FFh = a word the pack doesn't know). The noun stays HERMIT.
-gettopic:			; HL = the text after the verb
-	xor	a
-	ld	(topic),a
-gtp_w:	call	skipsp
+tryalias: 			; last, everyday words that mean one of those
+	ld	hl,ALIASES
+al_g:	ld	a,(hl)
+	or	a
+	jr	z,ex_bad
+	ld	(altgt),hl	; a group: the word meant, then others for it
+al_w:	ld	a,(hl)
+	inc	hl
+	or	a
+	jr	nz,al_w
 	ld	a,(hl)
 	or	a
-	ret	z
-	ld	de,W_ABOUT
-	push	hl
-gtp_c:	ld	a,(de)
-	or	a
-	jr	z,gtp_end
-	cp	(hl)
-	jr	nz,gtp_no
-	inc	de
+	jr	nz,al_t
 	inc	hl
-	jr	gtp_c
-gtp_end: ld	a,(hl)
-	cp	' '+1
-	jr	nc,gtp_no
-	pop	de
+	jr	al_g
+al_t:	push	hl
+	ex	de,hl
+	ld	hl,(wordp)
+	call	wordis
+	pop	hl
+	jr	nz,al_w
+	ld	hl,(altgt)
+	ld	(wordp),hl
+	jp	ex_verb
+ex_bad:	ld	hl,M_WORD	; say which word it was
+	call	msg
+	ld	hl,INBUF
+	call	skipsp
+	call	msgc
+	ld	a,'.'
+	jp	putc
+
+; Typed text at HL -> A = id of the first noun the pack knows, HL = where it is.
+; A, AN, THE and the like are passed over. Stops at ABOUT. A = 0: none.
+findnoun:
 	call	skipsp
 	ld	a,(hl)
 	or	a
@@ -1723,16 +1721,144 @@ gtp_end: ld	a,(hl)
 	ld	c,2
 	call	findword
 	or	a
+	ret	nz
+	push	hl
+	ld	de,W_ABOUT
+	call	wordis
+	pop	hl
+	ld	a,0
+	ret	z
+	call	nextword
+	jr	findnoun
+nextword:			; HL on to the next typed word
+	ld	a,(hl)
+	or	a
+	ret	z
+	cp	' '
+	jp	z,skipsp
+	inc	hl
+	jr	nextword
+wordis:				; Z if the typed word at HL is the string at DE
+	ld	a,(de)
+	or	a
+	jr	z,wi_end
+	cp	(hl)
+	ret	nz
+	inc	de
+	inc	hl
+	jr	wordis
+wi_end:	ld	a,(hl)
+	or	a
+	ret	z
+	cp	' '
+	ret
+
+; ASK FOR RIDDLE, ASK TROLL FOR HIS RIDDLE: who is being asked, and about what?
+whoask:	ld	a,(nounid)
+	or	a
+	ret	z
+	ld	a,(INBUF)	; WHO IS ..., WHAT IS ...: always about it
+	cp	'W'
+	jr	z,wa_thing
+	ld	a,(ninst)
+	or	a
+	jr	z,wa_thing
+	ld	b,a
+	xor	a
+wa_1:	push	bc
+	push	af
+	call	itrec
+	inc	hl
+	inc	hl
+	ld	a,(nounid)
+	cp	(hl)
+	jr	nz,wa_n
+	pop	af
+	push	af
+	call	talks
+	jr	z,wa_who
+wa_n:	pop	af
+	pop	bc
+	inc	a
+	djnz	wa_1
+wa_thing:			; not someone who talks: it is what to ask about
+	ld	hl,topic
+	ld	a,(hl)
+	or	a
+	jr	nz,wa_z
+	ld	a,(nounid)
+	ld	(hl),a
+wa_z:	xor	a
+	ld	(nounid),a
+	ret
+wa_who:	pop	af		; someone: the next word known is what to ask about
+	pop	bc
+	ld	a,(topic)
+	or	a
+	ret	nz
+	ld	hl,(nounq)
+	call	nextword
+	call	findnoun
+	ld	(topic),a
+	ret
+talks:				; A = object -> Z if its type has a rule for TALK
+	call	itype
+	inc	a
+	ld	c,a
+	ld	hl,(lrules)
+	call	ta_l
+	ret	z
+	ld	hl,(prules)
+ta_l:	ld	a,h
+	or	l
+	jr	z,ta_no
+	ld	b,(hl)
+	inc	hl
+	ld	a,b
+	or	a
+	jr	z,ta_no
+ta_1:	ld	a,(hl)
+	cp	V_TALK
+	jr	nz,ta_n
+	inc	hl
+	inc	hl
+	ld	a,(hl)
+	dec	hl
+	dec	hl
+	cp	c
+	ret	z
+ta_n:	call	nextrule
+	djnz	ta_1
+ta_no:	or	1
+	ret
+
+; ASK HERMIT ABOUT SHIP: the word after ABOUT is the topic of the conversation
+; (0 = no topic, 0FFh = a word the pack doesn't know). The noun stays HERMIT.
+gettopic:			; HL = the text after the verb
+	xor	a
+	ld	(topic),a
+	call	skipsp
+gtp_w:	ld	a,(hl)
+	or	a
+	ret	z
+	push	hl
+	ld	de,W_ABOUT
+	call	wordis
+	pop	de
+	jr	z,gtp_a
+	ex	de,hl
+	call	nextword
+	jr	gtp_w
+gtp_a:	call	skipsp
+	ld	a,(hl)
+	or	a
+	ret	z
+	call	findnoun
+	or	a
 	jr	nz,gtp_set
 	dec	a
 gtp_set: ld	(topic),a
 	ret
-gtp_no:	pop	hl
-gtp_sk:	ld	a,(hl)		; on to the next word
-	cp	' '+1
-	jr	c,gtp_w
-	inc	hl
-	jr	gtp_sk
 W_ABOUT: db	"ABOUT",0
 
 ; ===========================================================================
@@ -2170,8 +2296,8 @@ gSEGF:	ds	2
 gF5:	ds	2
 gSPR:	ds	2
 OLDBUF:	ds	32*16
-FCB:	ds	50
-SECBUF:	ds	256
+FCB	equ	OLDBUF+256
+SECBUF	equ	OLDBUF		; the disk buffer is done with before anything is drawn
 moves:	ds	2
 omode:	ds	1
 vptr:	ds	2
@@ -2181,7 +2307,10 @@ inlen:	ds	1
 tflag:	ds	1
 wordp:	ds	2
 nounp:	ds	2
-INBUF:	ds	32
+nounq:	ds	2		; where the noun was found
+altgt:	ds	2
+INMAX	equ	45
+INBUF:	ds	INMAX+3
 VA:	ds	30
 VBUF:	ds	32*16
 MAZE:	ds	32*24

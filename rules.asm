@@ -717,33 +717,25 @@ fw_no:	xor	a
 	pop	hl
 	ret
 
-bverb:				; A = built-in verb id -> its handler and turn flag
+bverb:				; A = verb id -> its handler and turn flag (none: 0, 1)
 	ld	c,a
-	ld	de,VOCAB
-bi_1:	ld	a,(de)
+	ld	hl,VERBS
+	ld	de,4
+bi_1:	ld	a,(hl)
 	or	a
 	jr	z,bi_no
-bi_2:	ld	a,(de)
-	inc	de
-	or	a
-	jr	nz,bi_2
-	ld	a,(de)
-	ld	b,a
-	inc	de
-	ld	a,(de)
-	inc	de
 	cp	c
 	jr	z,bi_hit
-	inc	de
-	inc	de
+	add	hl,de
 	jr	bi_1
-bi_hit:	ld	a,b
+bi_hit:	inc	hl
+	ld	a,(hl)
 	ld	(tflag),a
-	ld	a,(de)
+	inc	hl
+	ld	a,(hl)
+	inc	hl
+	ld	h,(hl)
 	ld	l,a
-	inc	de
-	ld	a,(de)
-	ld	h,a
 	ld	(vhandler),hl
 	ret
 bi_no:	ld	hl,0
@@ -2004,6 +1996,10 @@ ea_no:	or	1
 	ret
 
 act_talk:
+	ld	hl,M_AWAY
+	ld	a,(nounid)
+	or	a
+	jp	nz,msg
 	ld	hl,M_NOONE
 	jp	msg
 
@@ -2255,78 +2251,85 @@ win_end:
 	jp	gotitle
 
 ; ---------------------------------------------------------------- vocabulary
-; built-in verbs: word, 0, takes-a-turn flag, verb id, handler. Every other
-; verb (OPEN, ATTACK, DRINK...) belongs to the pack.
-VOCAB:	db	"F",0,1,1
+; built-in verbs: word, 0, verb id. Every other verb (OPEN, ATTACK, DRINK...) belongs to
+; the pack.
+VOCAB:	db	"F",0,1
+	db	"FORWARD",0,1
+	db	"GO",0,1
+	db	"WALK",0,1
+	db	"B",0,2
+	db	"BACK",0,2
+	db	"L",0,3
+	db	"LEFT",0,3
+	db	"R",0,4
+	db	"RIGHT",0,4
+	db	"T",0,5
+	db	"TURN",0,5
+	db	"AROUND",0,6
+	db	"G",0,7
+	db	"GET",0,7
+	db	"TAKE",0,7
+	db	"TALK",0,17
+	db	"SPEAK",0,17
+	db	"ASK",0,17
+	db	"GREET",0,17
+	db	"HELLO",0,17
+	db	"X",0,12
+	db	"LOOK",0,12
+	db	"EXAMINE",0,12
+	db	"I",0,13
+	db	"INV",0,13
+	db	"INVENTORY",0,13
+	db	"H",0,14
+	db	"HELP",0,14
+	db	"?",0,14
+	db	"S",0,15
+	db	"SCORE",0,15
+	db	"Q",0,16
+	db	"QUIT",0,16
+	db	"DROP",0,18
+	db	0
+; verb id, takes a turn, handler
+VERBS:	db	1,1
 	dw	act_fwd
-	db	"FORWARD",0,1,1
-	dw	act_fwd
-	db	"GO",0,1,1
-	dw	act_fwd
-	db	"WALK",0,1,1
-	dw	act_fwd
-	db	"B",0,1,2
+	db	2,1
 	dw	act_back
-	db	"BACK",0,1,2
-	dw	act_back
-	db	"L",0,1,3
+	db	3,1
 	dw	act_left
-	db	"LEFT",0,1,3
-	dw	act_left
-	db	"R",0,1,4
+	db	4,1
 	dw	act_right
-	db	"RIGHT",0,1,4
-	dw	act_right
-	db	"T",0,1,5
+	db	5,1
 	dw	act_turn
-	db	"TURN",0,1,5
-	dw	act_turn
-	db	"AROUND",0,1,6
+	db	6,1
 	dw	act_around
-	db	"G",0,1,7
+	db	7,1
 	dw	act_take
-	db	"GET",0,1,7
-	dw	act_take
-	db	"TAKE",0,1,7
-	dw	act_take
-	db	"TALK",0,1,17
+	db	17,1
 	dw	act_talk
-	db	"SPEAK",0,1,17
-	dw	act_talk
-	db	"ASK",0,1,17
-	dw	act_talk
-	db	"GREET",0,1,17
-	dw	act_talk
-	db	"HELLO",0,1,17
-	dw	act_talk
-	db	"X",0,0,12
+	db	12,0
 	dw	act_look
-	db	"LOOK",0,0,12
-	dw	act_look
-	db	"EXAMINE",0,0,12
-	dw	act_look
-	db	"I",0,0,13
+	db	13,0
 	dw	act_inv
-	db	"INV",0,0,13
-	dw	act_inv
-	db	"INVENTORY",0,0,13
-	dw	act_inv
-	db	"H",0,0,14
+	db	14,0
 	dw	act_help
-	db	"HELP",0,0,14
-	dw	act_help
-	db	"?",0,0,14
-	dw	act_help
-	db	"S",0,0,15
+	db	15,0
 	dw	act_score
-	db	"SCORE",0,0,15
-	dw	act_score
-	db	"Q",0,0,16
+	db	16,0
 	dw	act_quit
-	db	"QUIT",0,0,16
-	dw	act_quit
-	db	"DROP",0,1,18
+	db	18,1
 	dw	act_drop
+	db	0
+
+; Everyday words for verbs of the game or the pack, tried after both (so a pack can have
+; a SEARCH of its own). Groups: the verb, the other words for it, an empty word.
+ALIASES: db	"LOOK",0,"SEARCH",0,"INSPECT",0,"READ",0,"FIND",0,0
+	db	"TAKE",0,"GRAB",0,"PICK",0,0
+	db	"ASK",0,"TELL",0,"WHAT",0,"WHO",0,0
+	db	"ATTACK",0,"STRIKE",0,"STAB",0,"SLAY",0,0
+	db	"DRINK",0,"QUAFF",0,"SIP",0,0
+	db	"PUSH",0,"SHOVE",0,"PRESS",0,0
+	db	"GIVE",0,"SHOW",0,"TRADE",0,0
+	db	"SAY",0,"REPLY",0,0
 	db	0
 
 ; ---- messages (each line at most 30 characters, 13 = new line) ------------
@@ -2351,6 +2354,7 @@ M_ANYKEY:	db	"PRESS ANY KEY TO RETURN TO TRSDOS.",0
 DEFNAME:	db	"ZOR/LEV",13
 PKSIG:	db	"ZORPACK",6
 M_ECHO:	db	"> ",0
+M_WORD:	db	"I DON'T KNOW THE WORD",13,0
 M_UNK:	db	"I DON'T UNDERSTAND THAT.",0
 M_CANT:	db	"YOU CAN'T DO THAT... YET.",0
 M_NOSEE: db	"I DON'T SEE IT HERE.",0
@@ -2368,6 +2372,7 @@ M_LOSE:	db	"YOU LOSE ",0
 M_HPD:	db	" HP.",0
 M_HPIS:	db	"HP NOW ",0
 M_SAYS:	db	" SAYS:",0
+M_AWAY:	db	"THEY ARE NOT HERE.",0
 M_NOONE: db	"THERE IS NO ONE TO TALK TO.",0
 M_FACE:	db	"YOU FACE ",0
 M_LWALL: db	"A WALL OF COLD, DAMP STONE.",0

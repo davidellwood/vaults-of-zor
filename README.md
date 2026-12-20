@@ -71,7 +71,15 @@ Otherwise type a command and press ENTER. The built-in commands are:
 | `TAKE` / `GET` (G), `DROP` | pick up or put down something that can be carried |
 | `TALK` / `SPEAK` / `ASK` / `GREET` / `HELLO` | talk to the character in front of you (walking into them works too); `TALK TO WITCH` works too |
 | `ASK WITCH ABOUT NET` (or `ASK ABOUT NET`) | ask a character about something: the word after `ABOUT` is the topic |
+| `ASK FOR NET`, `WHAT IS THE RIDDLE`, `TELL ME ABOUT THE FEN` | the same, said to whoever is in front of you |
 | `LOOK` (X), `INV` (I), `SCORE` (S), `HELP` (H or ?), `QUIT` (Q) | |
+
+Small words (`A`, `THE`, `UP`...) don't matter: the first noun the pack knows counts, so `SAY A TOWEL`
+and `PICK UP THE SWORD` work. Everyday words stand in for verbs, unless the pack has a verb of its
+own by that name: `SEARCH`, `INSPECT`, `READ`, `FIND` (look); `GRAB`, `PICK` (take); `TELL`, `WHAT`,
+`WHO` (ask); `STRIKE`, `STAB`, `SLAY` (attack); `QUAFF`, `SIP` (drink); `SHOVE`, `PRESS` (push);
+`SHOW`, `TRADE` (give); `REPLY` (say). The game names a word it doesn't know. A command can be up to
+45 letters long.
 
 Every other word (`OPEN`, `ATTACK`, `DRINK`, `LIGHT LAMP`, `SAY AMENTEP`…) comes from the pack's
 behaviours. A word the pack knows but which does nothing right now gets "YOU CAN'T DO THAT... YET."
@@ -335,6 +343,9 @@ ZorEdit.exe /convert old.zlp new.zlp     convert an older pack
 ZorEdit.exe /preview pack.zlp title.png  title screen picture
 ```
 
+`python mkcmd.py zout/zor.cmd ZOR.LEV ZOR.CMD` joins the assembled engine and a level file without
+ZorEdit, with the same result as `/cmd`.
+
 ### Getting level files onto a TRSDOS disk in trs80gp
 
 trs80gp's built-in utilities disk has `IMPORT2`, which copies host files through its FreHD emulation:
@@ -480,6 +491,9 @@ All of this was run in trs80gp (Model I, 48K), with keys sent through the emulat
 * **ZorEdit:** every rule of the default pack (149, including the `about` rules) goes through the behaviour builder
   and back to identical compiled bytes; the builder opens on every rule of the default pack; the
   main window loads the default pack; command-line export, check and convert work.
+
+The reworked parser (2026-12-20) was tried with about 25 phrases beside the troll, the witch and the first
+sword (`test/startgame.py` makes a game that begins at any spot), and by playing the Fen to the win.
 
 Not yet checked: clicking through ZorEdit's dialogs by hand, and the game on real hardware.
 
